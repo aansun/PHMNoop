@@ -76,9 +76,10 @@ struct NunaChargeDetailView: View {
                 NunaTrendLegend(text: router.todayDayOffset == 0 ? "Today vs. last 30 days" : "This day vs. the 30 days before")
                     .padding(.top, 8)
             }
+            if let drivers = shaped { NunaRecoveryDriversCard(drivers: drivers) }
             weeklyTrends
-            NunaExpandRow(title: "How it's calculated", subtitle: "Three signals, against your own baseline",
-                          text: "Recovery compares last night's heart rate variability, resting heart rate and sleep with your own baseline from the last 30 days. It is an estimate computed on this phone from your strap's data.")
+            NunaExpandRow(title: "How it's calculated", subtitle: "Five signals, against your own baseline",
+                          text: "Recovery compares last night's heart rate variability, resting heart rate, sleep, breathing rate and skin temperature with your own baseline, which leans on your recent nights. Heart rate variability counts most. It is an estimate computed on this phone from your strap's data.")
         }
         .task(id: "\(repo.refreshSeq)-\(router.todayDayOffset)") {
             day.dayOffset = router.todayDayOffset
@@ -93,6 +94,14 @@ struct NunaChargeDetailView: View {
         // Anya floats over the page and reads it as it opens; her line speaks of today, so on another day she is only the button.
         .nunaAnyaFloating(context: "Recovery", line: router.todayDayOffset == 0 ? anyaLine : nil, analyses: router.todayDayOffset == 0)
         .environment(\.nunaDetailSwitch, nil)
+    }
+
+    /// The signals behind the score in the ring. nil when the ring's figure is not the one this phone's formula gives for that night.
+    private var shaped: [ChargeDriver]? {
+        guard let shown = day.charge.pct ?? series.latest(asOf: cutoff)?.value else { return nil }
+        let until = cutoff ?? Repository.localDayKey(Date())
+        guard let night = repo.days.last(where: { $0.day <= until && $0.recovery != nil }), let stored = night.recovery, abs(stored - shown) < 0.5 else { return nil }
+        return RecoveryExplanation.drivers(days: repo.days, day: night.day, hrvEpoch: Baselines.hrvBaselineEpoch(), recoveryEpoch: Baselines.recoveryBaselineEpoch())
     }
 
     /// One signal under the ring: its figure against the 30-day average, opening that metric's own page.
