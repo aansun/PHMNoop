@@ -1355,7 +1355,7 @@ struct NunaStressDetailView: View {
             } else {
             dayStepper
             NunaStressGauge(value: score, level: score.map(NunaStressBand.word),
-                            levelColor: tint, time: gaugeTime, onInfo: { showInfo = true }, height: 205)
+                            levelColor: tint, time: gaugeTime, onInfo: { showInfo = true })
             stressChart
             if let line = highLine {
                 Text(verbatim: line).font(.nuna(size: 15.5, weight: .semibold)).foregroundStyle(NunaPalette.textPrimary).lineSpacing(3)
