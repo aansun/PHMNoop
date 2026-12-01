@@ -1022,7 +1022,7 @@ struct NunaTodayView: View {
                 // Still learning the person: no stress figure, only how far along it is.
                 if model.loaded { NunaStressCalibrationCard(nights: model.stressStatus.nights) }
             } else if model.stress != nil || model.stressCurve != nil {
-                NunaStressCard(score: model.stress, curve: model.stressCurve, baseline: model.stressBaseline, isToday: model.isToday, workouts: model.workouts)
+                NunaStressCard(score: model.stress, curve: model.stressCurve, baseline: model.stressBaseline, isToday: model.isToday, readAt: model.stressReadAt, workouts: model.workouts)
             }
 #if DEBUG
             // `--demo-stress`: the demo year has no intraday stress, so the card is drawn from a made-up day to look at it.
@@ -1034,7 +1034,7 @@ struct NunaTodayView: View {
             NunaWeekCompare(endDay: model.displayDate, effortScale: effortScale)
         case .vitalMonitor:
             NunaMonitorPackCard(hrv: model.hrv, restingHr: model.restingHr, spo2: model.spo2, respiratory: model.respiratory,
-                                skinTemp: model.extras["skin_temp"], stress: model.stress, stressCurve: model.stressCurve,
+                                skinTemp: model.extras["skin_temp"], stress: model.stress, stressCurve: model.stressCurve, stressReadAt: model.stressReadAt,
                                 stressNights: model.stressStatus.isReady || !model.loaded ? nil : model.stressStatus.nights)
         case .keyMetrics:
             let tiles = metricTiles

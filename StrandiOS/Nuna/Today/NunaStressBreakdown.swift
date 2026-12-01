@@ -110,7 +110,7 @@ enum NunaStressCategory: CaseIterable, Hashable {
 
     var trendNote: String {
         switch self {
-        case .total: return String(localized: "This includes time asleep and leaves out workouts.")
+        case .total: return String(localized: "This includes time asleep and workouts, with exercise eased toward the middle of the scale.")
         case .nonActivity: return String(localized: "This leaves out sleep and workouts.")
         case .sleep: return String(localized: "This is read from your overnight resting heart rate and HRV.")
         }
@@ -125,6 +125,9 @@ extension WhoopStress.Zones {
 }
 
 extension WhoopStress.Result {
+    /// When the newest scored reading was taken; every place that states "as of" states this.
+    var latestReadingTs: Int? { epochs.last(where: { $0.level != nil })?.ts }
+
     /// Every 5-minute epoch as a point for the day chart (the point type the stress charts already draw).
     var chartPoints: [DaytimeStress.HourPoint] {
         epochs.map { DaytimeStress.HourPoint(hour: 0, startTs: $0.ts, level: $0.level, meanHR: $0.meanHR, rmssd: $0.rmssd) }
@@ -247,8 +250,14 @@ enum NunaStressBand {
     static var medium: Color { NunaPalette.charge }
     static var high: Color { NunaThemePrefs.skin == .whp ? Color(hex: "#FFA31A") : NunaPalette.warning }
 
-    /// The band a 0 to 3 reading is in.
-    static func color(for level: Double) -> Color { level < 1 ? low : (level < 2 ? medium : high) }
+    /// The band a 0 to 3 reading is in, judged on the figure as it is written (one decimal), so a reading shown as 1.0 is never called Low.
+    private static func band(_ level: Double) -> Int {
+        let written = (level * 10).rounded() / 10
+        return written < 1 ? 0 : (written < 2 ? 1 : 2)
+    }
+    static func color(for level: Double) -> Color { [low, medium, high][band(level)] }
+    static func word(for level: Double) -> LocalizedStringKey { ["Low", "Medium", "High"][band(level)] }
+    static func name(for level: Double) -> String { [String(localized: "Low"), String(localized: "Medium"), String(localized: "High")][band(level)] }
 
     static func hm(_ minutes: Double) -> String {
         let rounded = max(0, Int(minutes.rounded()))

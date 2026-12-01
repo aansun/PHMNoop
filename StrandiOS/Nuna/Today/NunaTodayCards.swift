@@ -487,6 +487,8 @@ struct NunaStressCard: View {
     let curve: DaytimeStress.Result?         // the day's curve
     var baseline: Double?                    // the wearer's usual stress, 0-3
     var isToday = true
+    /// When the newest reading was taken.
+    var readAt: Int?
     /// The day's activities, drawn as bands over the curve.
     var workouts: [WorkoutRow] = []
 
@@ -500,9 +502,8 @@ struct NunaStressCard: View {
 
     /// The time of the latest reading: when the card was last brought up to date.
     private var lastUpdated: String? {
-        guard let ts = curve?.timeline.last(where: { $0.level != nil })?.startTs else { return nil }
-        let f = DateFormatter(); f.locale = AppLanguage.activeLocale; f.setLocalizedDateFormatFromTemplate("jmm")
-        return f.string(from: Date(timeIntervalSince1970: TimeInterval(ts)))
+        guard let ts = readAt ?? curve?.timeline.last(where: { $0.level != nil })?.startTs else { return nil }
+        return NunaSleepFormat.clock(Date(timeIntervalSince1970: TimeInterval(ts)))
     }
 
     @EnvironmentObject private var repo: Repository
@@ -530,7 +531,7 @@ struct NunaStressCard: View {
     }
 
     private var levelWord: LocalizedStringKey? {
-        level.map { $0 < 1 ? "Low" : ($0 < 2 ? "Medium" : "High") }
+        level.map(NunaStressBand.word)
     }
 
     var body: some View {
@@ -676,9 +677,20 @@ struct NunaStressMonitorChart: View {
 
     @State private var scrubX: CGFloat?
 
-    private func clock(_ ts: Int) -> String {
-        let f = DateFormatter(); f.locale = AppLanguage.activeLocale; f.setLocalizedDateFormatFromTemplate("jmm")
-        return f.string(from: Date(timeIntervalSince1970: TimeInterval(ts)))
+    /// Every time on the chart is written the way the person set the clock.
+    private func clock(_ ts: Int) -> String { NunaSleepFormat.clock(Date(timeIntervalSince1970: TimeInterval(ts))) }
+
+    /// The activities whose picture has room above the chart: one that would sit on the picture before it keeps its band only.
+    private func pictured(_ list: [WorkoutRow], from t0: Int, to t1: Int, x: (Int) -> CGFloat) -> Set<Int> {
+        var out: Set<Int> = []
+        var last = -CGFloat.infinity
+        for (i, wo) in list.enumerated().sorted(by: { $0.element.startTs < $1.element.startTs }) {
+            let a = max(wo.startTs, t0), b = min(wo.endTs, t1)
+            guard b > a else { continue }
+            let centre = (x(a) + max(x(b), x(a) + 6)) / 2
+            if centre - last >= 22 { out.insert(i); last = centre }
+        }
+        return out
     }
 
     var body: some View {
@@ -723,7 +735,8 @@ struct NunaStressMonitorChart: View {
                                 .position(x: x0 + width / 2, y: plot.minY - (compact ? 18 : 22))
                         }
                     }
-                    ForEach(Array(workouts.enumerated()), id: \.offset) { _, wo in
+                    let shown = pictured(workouts, from: t0, to: t1, x: x)
+                    ForEach(Array(workouts.enumerated()), id: \.offset) { i, wo in
                         let a = max(wo.startTs, t0), b = min(wo.endTs, t1)
                         if b > a {
                             let x0 = x(a), width = max(x(b) - x0, 6)
@@ -731,8 +744,10 @@ struct NunaStressMonitorChart: View {
                                                      : AnyShapeStyle(Color.white.opacity(0.07)))
                                 .frame(width: width, height: plot.height).position(x: x0 + width / 2, y: plot.midY)
                             Rectangle().fill(compact ? Color(red: 0.24, green: 0.57, blue: 0.88) : NunaRestChart.steel).frame(width: width, height: compact ? 2 : 3).position(x: x0 + width / 2, y: plot.minY)
-                            NunaActivityGlyph(name: wo.sport, size: 18).foregroundStyle(NunaPalette.textPrimary)
-                                .position(x: x0 + width / 2, y: plot.minY - (compact ? 18 : 22))
+                            if shown.contains(i) {
+                                NunaActivityGlyph(name: wo.sport, size: 18).foregroundStyle(NunaPalette.textPrimary)
+                                    .position(x: x0 + width / 2, y: plot.minY - (compact ? 18 : 22))
+                            }
                         }
                     }
                     // The line is coloured by the level itself (blue low, green, then yellow and amber), not by where it sits in its own range: the

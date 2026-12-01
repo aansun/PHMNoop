@@ -831,9 +831,8 @@ struct NunaStressBars: View {
     let points: [DaytimeStress.HourPoint]
     var height: CGFloat = 96
 
-    static func color(_ level: Double) -> Color {
-        level < 1 ? NunaPalette.charge : (level < 2 ? NunaPalette.warning : NunaPalette.alert)
-    }
+    /// The one set of band colours, shared with the gauge and the Stress monitor.
+    static func color(_ level: Double) -> Color { NunaStressBand.color(for: level) }
 
     var body: some View {
         GeometryReader { geo in

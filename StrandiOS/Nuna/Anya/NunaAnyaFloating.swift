@@ -147,6 +147,8 @@ struct NunaAnyaFloating: ViewModifier {
             return String(localized: "You are inside the Strain your Recovery supports today: more adds load without much return.")
         }
 #endif
+        // A page she does not analyse (an earlier day) shows only what the page itself gave: never the line read for today.
+        if !analyses { return givenLine }
         if let h = model.headline { return h }
         if let e = model.explanation { return e }
         return givenLine ?? model.local

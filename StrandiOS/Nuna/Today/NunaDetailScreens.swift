@@ -1288,10 +1288,27 @@ struct NunaStressDetailView: View {
 
     private func color(_ v: Double) -> Color { NunaStressBand.color(for: v) }
 
-    /// Clock time of the latest reading on the curve, for today only.
+    /// Clock time of the latest reading, for today only: the one the line below ends on.
     private var gaugeTime: String? {
-        guard day.isToday, let ts = day.stressCurve?.hours.last(where: { $0.level != nil })?.startTs else { return nil }
+        guard day.isToday, let ts = trail?.latestReadingTs ?? day.stressReadAt else { return nil }
         return NunaSleepFormat.clock(Date(timeIntervalSince1970: TimeInterval(ts)))
+    }
+
+    /// The time spent in high stress over the whole day, and how that sits against the seven days before. Today is unfinished, so it is only said to
+    /// be above that average, never below it.
+    private var highLine: String? {
+        guard let high = reader.zones(.total, selectedKey)?.high else { return nil }
+        let spent = day.isToday ? String(localized: "So far today you have spent \(NunaSleepFormat.duration(high)) in high stress.")
+                                : String(localized: "You spent \(NunaSleepFormat.duration(high)) in high stress that day.")
+        guard let usual = typical(.total)?.high else { return spent }
+        let change = (high - usual).rounded()
+        if day.isToday {
+            return change < 1 ? spent : spent + " " + String(localized: "That is already \(NunaSleepFormat.duration(change)) more than your average over the previous 7 days.")
+        }
+        if abs(change) < 1 { return spent + " " + String(localized: "That is about your average over the previous 7 days.") }
+        let by = NunaSleepFormat.duration(abs(change))
+        return spent + " " + (change > 0 ? String(localized: "That is \(by) more than your average over the previous 7 days.")
+                                         : String(localized: "That is \(by) less than your average over the previous 7 days."))
     }
 
     /// Whether the Stress card is shown on Today. The same switch as hiding it in Today's edit mode.
@@ -1333,18 +1350,17 @@ struct NunaStressDetailView: View {
                     NunaCard(small: true, padding: EdgeInsets(top: 6, leading: 18, bottom: 6, trailing: 18)) {
                         NunaToggleRow("Stress monitor", subtitle: "Shown as a card on Today", isOn: cardShown)
                     }
+                    Button { showInfo = true } label: { NunaListRow("How PHMN measures stress", systemImage: "info.circle", showsChevron: true) }.buttonStyle(.plain)
                 }
             } else {
             dayStepper
-            VStack(spacing: 10) {
-                NunaStressGauge(value: score, level: score.map { $0 < 1 ? "Low" : ($0 < 2 ? "Medium" : "High") },
-                                levelColor: tint, time: gaugeTime, onInfo: { withAnimation { showInfo.toggle() } }, height: 205)
-                if showInfo {
-                    Text("0 to 3 against your own baseline from your last 14 nights. Under 1 is low, 1 to 2 medium, above 2 high. Exercise counts toward Total day but is eased toward neutral, and stays out of Non-activity.")
-                        .font(.nuna(size: 13, weight: .semibold)).foregroundStyle(NunaPalette.textSecondary).fixedSize(horizontal: false, vertical: true).textCase(nil)
-                }
-            }
+            NunaStressGauge(value: score, level: score.map(NunaStressBand.word),
+                            levelColor: tint, time: gaugeTime, onInfo: { showInfo = true }, height: 205)
             stressChart
+            if let line = highLine {
+                Text(verbatim: line).font(.nuna(size: 15.5, weight: .semibold)).foregroundStyle(NunaPalette.textPrimary).lineSpacing(3)
+                    .frame(maxWidth: .infinity, alignment: .leading).fixedSize(horizontal: false, vertical: true).textCase(nil)
+            }
             ForEach(NunaStressCategory.allCases, id: \.self) { category in
                 NunaStressCategoryCard(category: category, today: reader.zones(category, selectedKey),
                                        typical: typical(category), dateName: dateName)
@@ -1381,6 +1397,7 @@ struct NunaStressDetailView: View {
         .sheet(isPresented: $showBreathing) {
             NavigationStack { NunaBreathView().toolbar(.hidden, for: .navigationBar) }
         }
+        .navigationDestination(isPresented: $showInfo) { NunaStressExplainView() }
         .nunaAnyaFloating(context: "stress", line: day.isToday ? anyaLine(gaugeValue) : nil,
                           metric: NunaAnyaMetric(key: "stress", source: "my-whoop", title: String(localized: "Stress"), unit: "", decimals: 1, higherIsBetter: false),
                           analyses: day.isToday)
@@ -1406,8 +1423,6 @@ struct NunaStressDetailView: View {
             NunaCard(small: true, padding: EdgeInsets(top: 6, leading: 18, bottom: 6, trailing: 18)) {
                 NunaToggleRow("Stress monitor", subtitle: "Shown as a card on Today", isOn: cardShown)
             }
-            NunaExpandRow(title: "How it's calculated", subtitle: "Scale 0 to 3, against your own baseline",
-                          text: "Stress compares your heart rate and heart rate variability, every five minutes, with your own baseline from your last 14 nights. Exercise counts toward Total day but is eased toward neutral, and stays out of Non-activity, so being active is not read as being stressed. Until 14 nights are in, stress is not shown.")
             Spacer(minLength: 0)
         }
         .padding(.horizontal, NunaSpacing.screenH)
@@ -1482,7 +1497,7 @@ struct NunaStressDetailView: View {
         }
         guard let score, let base = day.stressBaseline else { return nil }
         let b = String(format: "%.1f", locale: AppLanguage.activeLocale, base)
-        let level = score < 1 ? String(localized: "Low") : (score < 2 ? String(localized: "Medium") : String(localized: "High"))
+        let level = NunaStressBand.name(for: score)
         let vs = score < base - 0.05 ? String(localized: "Calmer than your baseline (\(b))")
             : (score > base + 0.05 ? String(localized: "Tenser than your baseline (\(b))") : String(localized: "About your usual baseline (\(b))"))
         return level + " · " + vs
@@ -1502,8 +1517,11 @@ struct NunaStressDetailView: View {
         guard day.stressStatus.isReady else { trail = nil; return }
         let from: Int, to: Int
         if day.isToday {
-            to = Int(Date().timeIntervalSince1970); from = to - 86_400
-            trail = await StressEngine.shared.day(repo: repo, from: from, to: to)
+            // Read a little more than a day, then draw the 24 hours that end at the latest reading, so both ends of the line carry the same hour.
+            let now = Int(Date().timeIntervalSince1970)
+            trail = await StressEngine.shared.day(repo: repo, from: now - 90_000, to: now)
+            to = trail?.latestReadingTs ?? now
+            from = to - 86_400
         } else {
             from = Int(Calendar.current.startOfDay(for: day.displayDate).timeIntervalSince1970); to = from + 86_400 - 1
             trail = day.stressWhoop

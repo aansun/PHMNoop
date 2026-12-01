@@ -14,6 +14,8 @@ struct NunaMonitorPackCard: View {
     let skinTemp: Double?
     let stress: Double?
     let stressCurve: DaytimeStress.Result?
+    /// When the newest reading was taken.
+    var stressReadAt: Int?
     /// Nights read so far while the stress reading is still calibrating; nil once it is ready. Then the stress tile says so instead of a figure.
     var stressNights: Int?
 
@@ -46,7 +48,7 @@ struct NunaMonitorPackCard: View {
     /// The latest scored reading of the day's curve and when it was taken; the day's own score when there is no curve.
     private var reading: (value: Double, time: String?)? {
         if let curve = stressCurve, let level = StressDayCurve.latestLevel(curve) {
-            let ts = curve.hours.last(where: { $0.level != nil })?.startTs
+            let ts = stressReadAt ?? curve.timeline.last(where: { $0.level != nil })?.startTs
             return (min(max(level, 0), 3), ts.map { NunaSleepFormat.clock(Date(timeIntervalSince1970: TimeInterval($0))) })
         }
         return stress.map { (min(max($0, 0), 3), nil) }
@@ -147,7 +149,7 @@ struct NunaMonitorPackCard: View {
         }
         let r = reading
         let tint: Color = r.map { NunaStressBars.color($0.value) } ?? NunaPalette.textMuted
-        let word: LocalizedStringKey = r.map { $0.value < 1 ? "Low" : ($0.value < 2 ? "Medium" : "High") } ?? "No data"
+        let word: LocalizedStringKey = r.map { NunaStressBand.word(for: $0.value) } ?? "No data"
         return AnyView(shell("Stress monitor") {
             HStack(spacing: 8) {
                 tile(tint: tint) {

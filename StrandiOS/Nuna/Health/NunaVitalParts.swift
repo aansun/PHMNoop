@@ -453,9 +453,9 @@ struct NunaPaceDial: View {
 #endif
 
 #if os(iOS)
-/// The stress gauge: an open arc from 0.0 to 3.0 that runs blue, green, yellow and red, the current value as a white block on
+/// The stress gauge: an open arc from 0.0 to 3.0 that runs blue, green, yellow and amber, the current value as a white block on
 /// the arc with a short streak pointing inward, the number large in the middle, the level word under it and the time of the
-/// reading. The part of the arc past the value is dimmed.
+/// reading. The arc is dimmed only when there is no value.
 struct NunaStressGauge: View {
     let value: Double?
     let level: LocalizedStringKey?
@@ -473,8 +473,8 @@ struct NunaStressGauge: View {
     /// Blue, green, yellow and amber along the arc. An angular gradient runs round the whole circle from 3 o'clock, so the colours are
     /// placed by the angle the arc covers (it starts low on the left and ends low on the right, past 12 o'clock).
     private var stops: Gradient {
-        let ramp: [Gradient.Stop] = [.init(color: NunaStressBand.low, location: 0), .init(color: NunaStressBand.medium, location: 0.38),
-                                     .init(color: NunaPalette.effort, location: 0.7), .init(color: NunaStressBand.high, location: 1)]
+        let ramp: [Gradient.Stop] = [.init(color: NunaStressBand.low, location: 0), .init(color: NunaStressBand.medium, location: 0.45),
+                                     .init(color: NunaPalette.warning, location: 0.75), .init(color: NunaStressBand.high, location: 1)]
         var out: [Gradient.Stop] = []
         for d in stride(from: 0.0, through: 360.0, by: 2.0) {
             var rel = (d - start).truncatingRemainder(dividingBy: 360)
@@ -500,11 +500,10 @@ struct NunaStressGauge: View {
                         let a = Angle.degrees(start + span * f).radians
                         let m = CGPoint(x: c.x + r * CGFloat(cos(a)), y: c.y + r * CGFloat(sin(a)))
                         ZStack {
+                            // The whole scale is lit, so the three bands read at a glance; the white block says where the reading is.
                             arc(c, r, 1).stroke(AngularGradient(gradient: stops, center: .center),
-                                                style: StrokeStyle(lineWidth: lw, lineCap: .round)).opacity(0.3)
+                                                style: StrokeStyle(lineWidth: lw, lineCap: .round)).opacity(value == nil ? 0.3 : 1)
                             if value != nil {
-                                arc(c, r, f).stroke(AngularGradient(gradient: stops, center: .center),
-                                                    style: StrokeStyle(lineWidth: lw, lineCap: .round))
                                 streak(from: m, toward: c, along: a, length: 44)
                                 RoundedRectangle(cornerRadius: 3, style: .continuous).fill(NunaPalette.textPrimary)
                                     .frame(width: 6, height: 24).rotationEffect(.radians(a + .pi / 2)).position(m)
@@ -516,9 +515,9 @@ struct NunaStressGauge: View {
                                 if let time { Text(verbatim: time).font(.nuna(size: 13, weight: .semibold)).foregroundStyle(NunaPalette.textSecondary).textCase(nil) }
                             }
                             .position(x: c.x, y: compact ? c.y : c.y - 6)
-                            ForEach([("0.0", start), ("3.0", start + span)], id: \.0) { label, deg in
+                            ForEach([(0.0, start), (3.0, start + span)], id: \.0) { end, deg in
                                 let rad = Angle.degrees(deg).radians
-                                Text(verbatim: label).font(.nuna(size: 15, weight: .semibold)).foregroundStyle(NunaPalette.textSecondary).textCase(nil)
+                                Text(verbatim: String(format: "%.1f", locale: AppLanguage.activeLocale, end)).font(.nuna(size: 15, weight: .semibold)).foregroundStyle(NunaPalette.textSecondary).textCase(nil)
                                     .position(x: c.x + r * CGFloat(cos(rad)), y: c.y + r * CGFloat(sin(rad)) + (compact ? 20 : 30))
                             }
                         }

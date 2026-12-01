@@ -47,6 +47,8 @@ final class NunaTodayModel: ObservableObject {
     @Published private(set) var stressStatus: StressStatus = .calibrating(nights: 0)
     /// The WHOOP-reference reading of the day on show, with its three categories (Total day, Non-activity, Sleep).
     @Published private(set) var stressWhoop: WhoopStress.Result?
+    /// When the newest stress reading on show was taken.
+    var stressReadAt: Int? { stressWhoop?.latestReadingTs }
     /// Change against the previous day that has a value: HRV in ms, resting HR in bpm.
     @Published private(set) var hrvDelta: Double?
     @Published private(set) var restingHrDelta: Double?

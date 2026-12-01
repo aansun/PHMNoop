@@ -41,7 +41,7 @@ enum NunaWorkoutStress {
         return result.epochs.compactMap { e in e.level.map { Point(ts: e.ts + 30, level: $0) } }
     }
 
-    static func word(_ level: Double) -> LocalizedStringKey { level < 1 ? "Low" : (level < 2 ? "Medium" : "High") }
+    static func word(_ level: Double) -> LocalizedStringKey { NunaStressBand.word(for: level) }
     static func text(_ v: Double) -> String {
         // A change that rounds to nothing is "0.0", never "-0.0".
         let r = (v * 10).rounded() / 10
