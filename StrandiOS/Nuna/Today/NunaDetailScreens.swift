@@ -38,27 +38,19 @@ struct NunaChargeDetailView: View {
     /// The mean of the last 30 readings before the day shown, what each figure under the ring is compared with.
     private func average30(_ m: NunaSeriesModel) -> Double? { m.average30(before: cutoff ?? Repository.localDayKey(Date())) }
 
-    private var hasNote: Bool { (day.charge.pct ?? series.latest(asOf: cutoff)?.value) != nil && series.baseline != nil }
+    /// The figure in the ring; the sheet behind the info button explains this one.
+    private var shownScore: Double? { day.charge.pct ?? series.latest(asOf: cutoff)?.value }
 
     var body: some View {
         let latest = series.latest(asOf: cutoff)
         // The day sits in the header where the metric dropdown used to be; the info button goes with it.
         NunaDetailScreen(NunaSelectedDay.caption(offset: router.todayDayOffset, today: "Today"),
-                         trailing: hasNote ? AnyView(NunaInfoButton(isOn: $showInfo)) : nil, centersTitle: true) {
+                         trailing: shownScore != nil ? AnyView(NunaInfoButton(isOn: $showInfo)) : nil, centersTitle: true) {
             NunaScoreHero(caption: "",
                           fraction: (day.charge.pct ?? latest?.value ?? 0) / 100,
                           number: (day.charge.pct ?? latest?.value).map { String(format: "%.0f", $0) } ?? "–",
                           unit: "%", name: chargeWord ?? "Recovery", nameColor: (day.charge.pct ?? latest?.value).map(nunaChargeTextColor), color: (day.charge.pct ?? latest?.value).map(nunaChargeColor) ?? NunaPalette.charge,
-                          hasNote: hasNote, showsCaptionRow: false, ringTitle: "Recovery", ringSize: 252, info: $showInfo) {
-                if let v = day.charge.pct ?? latest?.value, let base = series.baseline {
-                    let d = Int((v - base).rounded())
-                    let readiness = chip.map { $0.0 + ". " } ?? ""
-                    Text(verbatim: readiness + (d == 0 ? String(localized: "In line with your 30-day average")
-                         : (d > 0 ? String(localized: "\(d) points above your 30-day average") : String(localized: "\(-d) points below your 30-day average"))))
-                        .font(.nuna(size: 14.5, weight: .semibold)).foregroundStyle(NunaPalette.textSecondary).textCase(nil)
-                        .fixedSize(horizontal: false, vertical: true).textCase(nil)
-                }
-            }
+                          hasNote: false, showsCaptionRow: false, ringTitle: "Recovery", ringSize: 252) { EmptyView() }
             NunaSignalPanel {
                 VStack(spacing: 0) {
                     signal("Heart rate variability", "met:heart-rate-variability", key: "hrv", value: day.hrv, average: average30(hrvSeries), good: true)
@@ -76,7 +68,6 @@ struct NunaChargeDetailView: View {
                 NunaTrendLegend(text: router.todayDayOffset == 0 ? "Today vs. last 30 days" : "This day vs. the 30 days before")
                     .padding(.top, 8)
             }
-            if let drivers = shaped { NunaRecoveryDriversCard(drivers: drivers) }
             weeklyTrends
             NunaExpandRow(title: "How it's calculated", subtitle: "Five signals, against your own baseline",
                           text: "Recovery compares last night's heart rate variability, resting heart rate, sleep, breathing rate and skin temperature with your own baseline, which leans on your recent nights. Heart rate variability counts most. It is an estimate computed on this phone from your strap's data.")
@@ -91,9 +82,24 @@ struct NunaChargeDetailView: View {
             await respSeries.load(repo: repo, key: "resp_rate", source: "my-whoop")
             await day.load(repo: repo, profile: profile)
         }
+        .sheet(isPresented: $showInfo) {
+            NunaRecoveryWhySheet(day: NunaSelectedDay.caption(offset: router.todayDayOffset, today: "Today"),
+                                 score: shownScore.map { String(format: "%.0f", $0) + "%" } ?? "–",
+                                 scoreColor: shownScore.map(nunaChargeTextColor) ?? NunaPalette.textPrimary, summary: summary, drivers: shaped)
+                .nunaSheetChrome(detents: [.large])
+        }
         // Anya floats over the page and reads it as it opens; her line speaks of today, so on another day she is only the button.
         .nunaAnyaFloating(context: "Recovery", line: router.todayDayOffset == 0 ? anyaLine : nil, analyses: router.todayDayOffset == 0)
         .environment(\.nunaDetailSwitch, nil)
+    }
+
+    /// How the score sits against the last 30 days, after the day's readiness; nil when there is nothing to compare with.
+    private var summary: String? {
+        guard let v = shownScore, let base = series.baseline else { return nil }
+        let d = Int((v - base).rounded())
+        let readiness = chip.map { $0.0 + ". " } ?? ""
+        return readiness + (d == 0 ? String(localized: "In line with your 30-day average")
+             : (d > 0 ? String(localized: "\(d) points above your 30-day average") : String(localized: "\(-d) points below your 30-day average")))
     }
 
     /// The signals behind the score in the ring. nil when the ring's figure is not the one this phone's formula gives for that night.

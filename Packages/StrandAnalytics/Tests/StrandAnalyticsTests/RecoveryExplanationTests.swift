@@ -46,5 +46,7 @@ final class RecoveryExplanationTests: XCTestCase {
         let skin = ChargeDriver(label: "Skin temperature", deltaPoints: -1, valueText: "+0.3 C vs baseline", baselineText: "", verdict: "")
         XCTAssertEqual(skin.figure, "+0.3 C")
         XCTAssertNil(skin.baselineFigure)
+        let none = ChargeDriver(label: "Skin temperature", deltaPoints: 0, valueText: "-0.0 C vs baseline", baselineText: "", verdict: "")
+        XCTAssertEqual(none.figure, "+0.0 C")
     }
 }

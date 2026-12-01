@@ -25,8 +25,11 @@ public enum RecoveryExplanation {
 }
 
 public extension ChargeDriver {
-    /// The measured figure without the engine's English wording around it ("+0.3 C").
-    var figure: String { valueText.replacingOccurrences(of: " vs baseline", with: "") }
+    /// The measured figure without the engine's English wording around it ("+0.3 C"); a deviation that rounds to nothing is written "+0.0".
+    var figure: String {
+        let plain = valueText.replacingOccurrences(of: " vs baseline", with: "")
+        return plain.hasPrefix("-0.0 ") ? "+" + plain.dropFirst() : plain
+    }
     /// The figure it was compared with ("74 ms"); nil for a signal that has no learned baseline.
     var baselineFigure: String? { baselineText.isEmpty ? nil : baselineText.replacingOccurrences(of: " baseline", with: "") }
 }

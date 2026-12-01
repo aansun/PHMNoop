@@ -3,38 +3,68 @@ import SwiftUI
 import StrandDesign
 import StrandAnalytics
 
-/// What moved the Recovery score: each signal, how many points it took or gave, and the figure beside the baseline the score used. A signal can
-/// count against the score while the Health monitor still calls it usual, and this is where that shows.
-struct NunaRecoveryDriversCard: View {
-    /// Biggest mover first.
-    let drivers: [ChargeDriver]
+/// The window behind Recovery's info button: how the score sits against the month, then what moved it, each signal with the points it took or gave
+/// and its figure beside the baseline the score used. A signal can count against the score while the Health monitor still calls it usual, and this
+/// is where that shows. Drawn straight on the sheet, with no cards.
+struct NunaRecoveryWhySheet: View {
+    /// The day the page shows ("Today"), and its score as the ring states it.
+    let day: LocalizedStringKey
+    let score: String
+    let scoreColor: Color
+    /// How the score sits against the last 30 days; nil when there is nothing to compare with.
+    let summary: String?
+    /// Biggest mover first; nil when the figure in the ring is not the one this phone's formula gives.
+    let drivers: [ChargeDriver]?
+    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        NunaCard {
-            VStack(alignment: .leading, spacing: 14) {
-                nunaTrendsCap("Why this score")
-                if let lead = lead {
-                    Text(verbatim: lead).font(.nuna(size: 16, weight: .bold)).foregroundStyle(NunaPalette.textPrimary).fixedSize(horizontal: false, vertical: true).textCase(nil)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                HStack(alignment: .top) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        nunaTrendsCap("Why this score")
+                        Text(day).font(.nuna(size: 13, weight: .semibold)).foregroundStyle(NunaPalette.textSecondary).textCase(nil)
+                    }
+                    Spacer(minLength: 10)
+                    Button { dismiss() } label: {
+                        Image(systemName: "xmark").font(.nuna(size: 15, weight: .bold)).foregroundStyle(NunaPalette.textPrimary).frame(width: 44, height: 44, alignment: .trailing)
+                    }
+                    .buttonStyle(.plain).accessibilityLabel(Text("Close"))
                 }
-                ForEach(Array(drivers.enumerated()), id: \.offset) { i, d in
-                    if i > 0 { NunaDivider() }
-                    row(d)
+                Text(verbatim: score).font(.nuna(size: 56, weight: .bold, design: NunaType.design)).foregroundStyle(scoreColor)
+                if let summary {
+                    Text(verbatim: summary).font(.nuna(size: 14.5, weight: .semibold)).foregroundStyle(NunaPalette.textSecondary).fixedSize(horizontal: false, vertical: true).textCase(nil)
                 }
-                Text("Each figure is how far that signal moves the score; they are not meant to add up. A signal can lower the score while it is still within your usual range. The baseline here leans on recent nights, so it can differ from the 30-day average above.")
-                    .font(.nuna(size: 12, weight: .semibold)).foregroundStyle(NunaPalette.textMuted).fixedSize(horizontal: false, vertical: true).textCase(nil)
+                if let drivers {
+                    if let lead = lead(drivers) {
+                        Text(verbatim: lead).font(.nuna(size: 17, weight: .bold)).foregroundStyle(NunaPalette.textPrimary).fixedSize(horizontal: false, vertical: true).textCase(nil).padding(.top, 4)
+                    }
+                    ForEach(Array(drivers.enumerated()), id: \.offset) { i, d in
+                        if i > 0 { NunaDivider() }
+                        row(d, largest: max(1, drivers.map { abs($0.deltaPoints) }.max() ?? 1))
+                    }
+                    note("Each figure is how far that signal moves the score; they are not meant to add up. A signal can lower the score while it is still within your usual range. The baseline here leans on recent nights, so it can differ from the 30-day average on the page.")
+                } else {
+                    note("There is no breakdown for this score: it was not worked out from this phone's signals.")
+                }
             }
+            .padding(.horizontal, NunaSpacing.screenH).padding(.top, 24).padding(.bottom, 32)
         }
+        .scrollIndicators(.hidden)
+    }
+
+    private func note(_ text: LocalizedStringKey) -> some View {
+        Text(text).font(.nuna(size: 12, weight: .semibold)).foregroundStyle(NunaPalette.textMuted).fixedSize(horizontal: false, vertical: true).textCase(nil).padding(.top, 4)
     }
 
     /// The largest mover in a sentence; nil when nothing moved the score by a point.
-    private var lead: String? {
+    private func lead(_ drivers: [ChargeDriver]) -> String? {
         guard let d = drivers.first, d.deltaPoints != 0 else { return nil }
         return d.deltaPoints < 0 ? String(localized: "\(Self.name(d.label)) lowered it the most.") : String(localized: "\(Self.name(d.label)) lifted it the most.")
     }
 
-    private func row(_ d: ChargeDriver) -> some View {
+    private func row(_ d: ChargeDriver, largest: Int) -> some View {
         let color = d.deltaPoints < 0 ? NunaPalette.warning : (d.deltaPoints > 0 ? NunaPalette.charge : NunaPalette.textMuted)
-        let largest = max(1, drivers.map { abs($0.deltaPoints) }.max() ?? 1)
         return VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
                 VStack(alignment: .leading, spacing: 3) {
