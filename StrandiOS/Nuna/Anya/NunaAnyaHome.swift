@@ -78,7 +78,9 @@ enum NunaAnyaHome {
         let plan = await NunaDayPlanResult.load(repo: repo, profile: profile)
         let band = CoupledView.optimalStrainRange(recovery: hasToday ? plan.map { Double($0.charge) } : nil)
         let strain = hasToday ? model.effort : nil
-        let range = band.map { "\(UnitFormatter.effortDisplay(Double($0.lowerBound), scale: scale))–\(UnitFormatter.effortDisplay(Double($0.upperBound), scale: scale))" }
+        // The band is on the 0–21 axis and the formatter takes the stored 0–100 one. Whole numbers, as the Today card writes the aim.
+        func aim(_ v: Int) -> Int { Int(UnitFormatter.effortValue(Double(v) / UnitFormatter.effortScaleFactor, scale: scale).rounded()) }
+        let range = band.map { "\(aim($0.lowerBound))–\(aim($0.upperBound))" }
         out.rows.append(Row(id: "strain", title: "Strain", value: strain.map { UnitFormatter.effortDisplay($0, scale: scale) } ?? "–",
                             note: range.map { String(localized: "Aim for \($0) today") }))
         told.append("Strain so far today " + (strain.map { AICoachEngine.strainText($0) } ?? "none recorded") + (range.map { ", range for today \($0)" } ?? "") + ".")

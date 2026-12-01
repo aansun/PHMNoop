@@ -93,13 +93,13 @@ struct NunaChargeDetailView: View {
         .environment(\.nunaDetailSwitch, nil)
     }
 
-    /// How the score sits against the last 30 days, after the day's readiness; nil when there is nothing to compare with.
+    /// How the score sits against the last 30 days; nil when there is nothing to compare with. The day's readiness is a separate judgement and is
+    /// not said here, where it could contradict the score.
     private var summary: String? {
         guard let v = shownScore, let base = series.baseline else { return nil }
         let d = Int((v - base).rounded())
-        let readiness = chip.map { $0.0 + ". " } ?? ""
-        return readiness + (d == 0 ? String(localized: "In line with your 30-day average")
-             : (d > 0 ? String(localized: "\(d) points above your 30-day average") : String(localized: "\(-d) points below your 30-day average")))
+        return d == 0 ? String(localized: "In line with your 30-day average")
+            : (d > 0 ? String(localized: "\(d) points above your 30-day average") : String(localized: "\(-d) points below your 30-day average"))
     }
 
     /// The signals behind the score in the ring. nil when the ring's figure is not the one this phone's formula gives for that night.
@@ -177,16 +177,6 @@ struct NunaChargeDetailView: View {
     /// The word for today's Charge, which sits in the ring in place of the name.
     private var chargeWord: LocalizedStringKey? {
         (day.charge.pct ?? series.latest(asOf: cutoff)?.value).map { $0 >= 67 ? "Ready" : ($0 >= 34 ? "Moderate" : "Low") }
-    }
-
-    private var chip: (String, Bool)? {
-        guard let level = day.readiness?.level else { return nil }
-        switch level {
-        case .primed: return (String(localized: "Ready for a hard session"), true)
-        case .balanced: return (String(localized: "Ready for a moderate load"), true)
-        case .strained, .rundown: return (String(localized: "Take it easy today"), false)
-        case .insufficient: return nil
-        }
     }
 
     @ViewBuilder private func contributor(_ title: LocalizedStringKey, _ icon: String, _ value: String?, _ unit: String,

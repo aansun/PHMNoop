@@ -25,7 +25,7 @@ enum NunaDashItem: Identifiable, Hashable {
 
     var title: String {
         switch self {
-        case .card(let c): return c.title
+        case .card(let c): return c.nunaTitle
         case .page(let p): return p.titleText
         case .bloodPressure: return String(localized: "Blood pressure")
         }
@@ -50,6 +50,9 @@ enum NunaDashItem: Identifiable, Hashable {
 }
 
 extension DashboardCard {
+    /// The card's name in this look: the nine-input age is "Body age" here, where the older looks call their own figure "Fitness Age".
+    var nunaTitle: String { self == .fitnessAge ? String(localized: "Body age") : title }
+
     /// The icon of a card on Today: the traced metric icons where there is one, a symbol otherwise. `DashboardCard.icon` is the older set shared with
     /// the other platforms; My Dashboard and its editor read this one.
     var nunaIcon: String {

@@ -141,7 +141,7 @@ extension NunaTodayView {
             case .weight: trend = cmp(ex["weight"] ?? (profile.weightKg > 0 ? profile.weightKg : nil), ex["weight"] == nil ? nil : model.previous["weight"], 1, good: nil)
             case .stepsAverage30, .hydration, .coupled, .coach: trend = nil
             }
-            return NunaLinkRow(id: card.rawValue, title: card == .sleep ? String(localized: "Sleep performance") : card.title, subtitle: card.subtitle, value: made.0,
+            return NunaLinkRow(id: card.rawValue, title: card == .sleep ? String(localized: "Sleep performance") : card.nunaTitle, subtitle: card.subtitle, value: made.0,
                                icon: card.nunaIcon, tint: made.3, target: target, trend: trend)
         }
     }
