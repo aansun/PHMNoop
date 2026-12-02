@@ -164,6 +164,8 @@ struct NunaExploreWorkoutDetail: View {
     @Environment(\.dismiss) private var dismiss
     @State private var choosingGroup = false
     @State private var saved = false
+    /// How far the page has scrolled, for the ground of the bar over the photo.
+    @State private var scroll: CGFloat = 0
 
     var body: some View {
         ZStack(alignment: .top) {
@@ -180,7 +182,10 @@ struct NunaExploreWorkoutDetail: View {
                     }
                     .padding(.horizontal, NunaSpacing.screenH).padding(.top, 8).padding(.bottom, 190)
                 }
+                .nunaReportsScroll(in: "nunaExplorePage")
             }
+            .coordinateSpace(name: "nunaExplorePage")
+            .nunaScrollOffset($scroll)
             .scrollIndicators(.hidden).ignoresSafeArea(edges: .top)
             topBar
         }
@@ -210,6 +215,7 @@ struct NunaExploreWorkoutDetail: View {
                 .accessibilityAddTraits(.isHeader)
         }
         .padding(.horizontal, NunaSpacing.screenH).padding(.top, 8)
+        .background(NunaBarGround(offset: scroll))
     }
 
     private var hero: some View {

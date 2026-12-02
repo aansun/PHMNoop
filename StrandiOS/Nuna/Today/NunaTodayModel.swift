@@ -186,7 +186,8 @@ final class NunaTodayModel: ObservableObject {
         // The calories page reads the stored `energy_kcal` series first, so the card does too (the latest day for today, as the steps do).
         let kcalSeries = (await repo.exploreSeries(key: "energy_kcal", source: "my-whoop", days: 30)).filter { $0.value > 0 }
         let kcalByDay = Dictionary(kcalSeries.map { ($0.day, $0.value) }, uniquingKeysWith: { _, last in last })
-        calories = kcalByDay[key] ?? appleKcal ?? row?.activeKcalEst ?? (today ? kcalSeries.last?.value : nil)
+        // The day's own figure only: a day with no reading says so, as Nutrition does, instead of showing the last day that had one.
+        calories = kcalByDay[key] ?? appleKcal ?? row?.activeKcalEst
 
         var ex: [String: Double] = [:]
         var prev: [String: Double] = [:]

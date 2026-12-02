@@ -178,4 +178,12 @@ final class AnyaLooseFenceTests: XCTestCase {
         XCTAssertEqual(texts(blocks), ["Latihan malam: ringan 20 menit.\nJaga tidur.\nBiasa."])
         XCTAssertEqual(AnyaActions.withoutQuoteMarkers("a > b"), "a > b", "only a marker at the start of a line goes")
     }
+
+    func testARemarkInPlaceOfAPortionIsNotAPortion() {
+        let spec = AnyaActions.food(["items": [["name": "Bakso", "amount": "tidak tertera di foto", "kcal": 300],
+                                               ["name": "Rice", "amount": "Not shown in the photo", "kcal": 200],
+                                               ["name": "Tea", "amount": "-", "kcal": 40],
+                                               ["name": "Egg", "amount": "2 pieces", "kcal": 140]]])
+        XCTAssertEqual(spec?.items.map(\.amount), [nil, nil, nil, "2 pieces"])
+    }
 }

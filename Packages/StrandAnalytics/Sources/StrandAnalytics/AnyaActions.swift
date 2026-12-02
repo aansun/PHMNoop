@@ -250,6 +250,16 @@ public enum AnyaActions {
 
     static func clamp(_ v: Int, _ lo: Int, _ hi: Int) -> Int { min(max(v, lo), hi) }
 
+    /// A portion as the card shows it. A remark that there is none ("not shown in the photo") is not a portion and is dropped, so the card shows none.
+    static func portion(_ any: Any?) -> String? {
+        guard let s = text(any, max: 200) else { return nil }
+        let low = s.lowercased()
+        let remarks = ["tidak tertera", "tidak terlihat", "tidak disebut", "tidak diketahui", "tidak jelas", "not stated", "not shown", "not visible",
+                       "not specified", "not given", "not clear", "unknown", "unclear", "n/a"]
+        if remarks.contains(where: { low.contains($0) }) || low.allSatisfy({ !$0.isLetter && !$0.isNumber }) { return nil }
+        return String(s.prefix(40))
+    }
+
     static func text(_ any: Any?, max n: Int) -> String? {
         guard let s = (any as? String)?.trimmingCharacters(in: .whitespacesAndNewlines), !s.isEmpty else { return nil }
         return String(s.prefix(n))
@@ -404,7 +414,7 @@ public enum AnyaActions {
         func grams(_ any: Any?) -> Double? { double(any).flatMap { (0...1000).contains($0) ? $0 : nil } }
         for i in ((o["items"] as? [Any]) ?? []).prefix(20) {
             guard let io = i as? [String: Any], let name = text(io["name"], max: 60), let kcal = double(io["kcal"]), (0...6000).contains(kcal) else { continue }
-            items.append(AnyaFoodItem(name: name, amount: text(io["amount"], max: 40), kcal: kcal, proteinG: grams(io["proteinG"]), carbsG: grams(io["carbsG"]), fatG: grams(io["fatG"])))
+            items.append(AnyaFoodItem(name: name, amount: portion(io["amount"]), kcal: kcal, proteinG: grams(io["proteinG"]), carbsG: grams(io["carbsG"]), fatG: grams(io["fatG"])))
         }
         guard !items.isEmpty else { return nil }
         let meal = (o["meal"] as? String)?.lowercased()

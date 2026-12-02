@@ -404,6 +404,8 @@ struct NunaProgramDetailView: View {
     @State private var touchBeganOnPicked: Bool?
     /// The exercise whose movement is open in a sheet, so it can be seen before the session starts.
     @State private var preview: String?
+    /// How far the page has scrolled, for the ground of the bar over the photo.
+    @State private var scroll: CGFloat = 0
 
     private var system: UnitSystem { UnitSystem(rawValue: unitSystemRaw) ?? .metric }
 
@@ -442,7 +444,10 @@ struct NunaProgramDetailView: View {
                             .padding(.horizontal, NunaSpacing.screenH).padding(.top, 120)
                     }
                 }
+                .nunaReportsScroll(in: "nunaProgramPage")
             }
+            .coordinateSpace(name: "nunaProgramPage")
+            .nunaScrollOffset($scroll)
             .scrollIndicators(.hidden).ignoresSafeArea(edges: .top)
             topBar
         }
@@ -472,6 +477,7 @@ struct NunaProgramDetailView: View {
                 .accessibilityAddTraits(.isHeader).allowsHitTesting(false)
         }
         .padding(.horizontal, NunaSpacing.screenH - 8).padding(.top, 8)
+        .background(NunaBarGround(offset: scroll))
         .zIndex(1)
     }
 
