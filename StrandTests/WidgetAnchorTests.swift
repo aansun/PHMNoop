@@ -98,4 +98,14 @@ final class WidgetAnchorTests: XCTestCase {
         let days = [day("2026-06-18", recovery: nil), day("2026-06-19", recovery: nil)]
         XCTAssertNil(Repository.widgetAnchor(days: days, logicalKey: "2026-06-19", localKey: "2026-06-19"))
     }
+
+    /// Home and the widgets read the day's steps through one resolver: the higher of the strap's and Apple Health's count, so a sync that
+    /// raises the phone's figure moves both and the two cannot disagree.
+    func testDaySteps_takesTheHigherCounterAndToleratesAMissingOne() {
+        XCTAssertEqual(Repository.daySteps(strap: 3_000, phone: 6_500), 6_500)
+        XCTAssertEqual(Repository.daySteps(strap: 8_000, phone: 6_500), 8_000)
+        XCTAssertEqual(Repository.daySteps(strap: nil, phone: 4_200), 4_200)
+        XCTAssertEqual(Repository.daySteps(strap: 900, phone: nil), 900)
+        XCTAssertNil(Repository.daySteps(strap: nil, phone: nil))
+    }
 }

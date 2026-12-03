@@ -182,7 +182,7 @@ final class NunaTodayModel: ObservableObject {
         let strapSteps = row?.steps.map(Double.init)
         let phoneSteps = appleSteps.map(Double.init)
         stepsFromPhone = (phoneSteps ?? 0) > (strapSteps ?? 0)
-        steps = [strapSteps, phoneSteps].compactMap { $0 }.max() ?? estSteps
+        steps = Repository.daySteps(strap: row?.steps, phone: appleSteps).map(Double.init) ?? estSteps
         // The calories page reads the stored `energy_kcal` series first, so the card does too (the latest day for today, as the steps do).
         let kcalSeries = (await repo.exploreSeries(key: "energy_kcal", source: "my-whoop", days: 30)).filter { $0.value > 0 }
         let kcalByDay = Dictionary(kcalSeries.map { ($0.day, $0.value) }, uniquingKeysWith: { _, last in last })

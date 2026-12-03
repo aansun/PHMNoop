@@ -598,6 +598,13 @@ final class Repository: ObservableObject {
                                        localKey: Repository.localDayKey(now))
     }
 
+    /// The day's step count from the two counters that can hold it. Each counts only part of the walking (the strap its arm swing, the phone
+    /// what it carried), so neither is more than the truth and the higher one is the better figure. The ONE resolver for Home and the
+    /// widgets: when each picked its own order, an Apple Health sync that raised the phone's count moved Home and left the widget behind.
+    nonisolated static func daySteps(strap: Int?, phone: Int?) -> Int? {
+        [strap, phone].compactMap { $0 }.max()
+    }
+
     /// Pure resolver behind `today` (extracted so the #304 boundary is testable without a live clock):
     /// prefer the LOCAL-calendar-day row when it differs from the logical day AND has a banked night
     /// (`totalSleepMin != nil`); otherwise the logical-day row (preserving the #144 anti-blank guard).

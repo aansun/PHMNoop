@@ -74,11 +74,8 @@ extension WidgetSnapshot {
         // for users who have not enabled Apple Health, while the Rings widget stays honest when neither
         // source has published a value yet.
         let appleRows = await model.repo.appleDailyRows(days: 2)
-        // Keep the widget aligned with Today: a real current-day strap counter wins over an older
-        // Apple Health aggregate. The previous Apple-first order made the widget appear stale when a
-        // WHOOP 5/MG offload had already updated Today's Steps tile.
-        let steps = todayRow?.steps
-            ?? appleRows.last(where: { $0.day == Repository.localDayKey(now) })?.steps
+        // Keep the widget aligned with Today: the same resolver, so the higher of the strap's and Apple Health's count shows on both.
+        let steps = Repository.daySteps(strap: todayRow?.steps, phone: appleRows.last(where: { $0.day == Repository.localDayKey(now) })?.steps)
             ?? day?.steps
         let caloriesKcal = appleRows.last(where: { $0.day == Repository.localDayKey(now) })?.activeKcal.map { Int($0.rounded()) }
             ?? todayRow?.activeKcalEst.map { Int($0.rounded()) }
@@ -286,8 +283,7 @@ extension WidgetSnapshot {
         )
         let anchor = Repository.widgetAnchor(days: model.repo.days, now: now)
         let appleRows = await model.repo.appleDailyRows(days: 2)
-        if let steps = todayRow?.steps
-            ?? appleRows.last(where: { $0.day == Repository.localDayKey(now) })?.steps
+        if let steps = Repository.daySteps(strap: todayRow?.steps, phone: appleRows.last(where: { $0.day == Repository.localDayKey(now) })?.steps)
             ?? anchor?.steps {
             snap.steps = steps
         }
