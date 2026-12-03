@@ -187,7 +187,7 @@ final class NunaTodayModel: ObservableObject {
         let kcalSeries = (await repo.exploreSeries(key: "energy_kcal", source: "my-whoop", days: 30)).filter { $0.value > 0 }
         let kcalByDay = Dictionary(kcalSeries.map { ($0.day, $0.value) }, uniquingKeysWith: { _, last in last })
         // The day's own figure only: a day with no reading says so, as Nutrition does, instead of showing the last day that had one.
-        calories = kcalByDay[key] ?? appleKcal ?? row?.activeKcalEst
+        calories = Repository.dayCalories(stored: kcalByDay[key], apple: appleKcal, estimate: row?.activeKcalEst)
 
         var ex: [String: Double] = [:]
         var prev: [String: Double] = [:]

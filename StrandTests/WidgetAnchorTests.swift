@@ -108,4 +108,12 @@ final class WidgetAnchorTests: XCTestCase {
         XCTAssertEqual(Repository.daySteps(strap: 900, phone: nil), 900)
         XCTAssertNil(Repository.daySteps(strap: nil, phone: nil))
     }
+
+    /// The Calories card and the widgets resolve through one order: the stored figure, then Apple Health, then the estimate; no earlier day.
+    func testDayCalories_followsTheStoredThenAppleThenEstimateOrder() {
+        XCTAssertEqual(Repository.dayCalories(stored: 520, apple: 480, estimate: 300), 520)
+        XCTAssertEqual(Repository.dayCalories(stored: nil, apple: 480, estimate: 300), 480)
+        XCTAssertEqual(Repository.dayCalories(stored: nil, apple: nil, estimate: 300), 300)
+        XCTAssertNil(Repository.dayCalories(stored: nil, apple: nil, estimate: nil))
+    }
 }

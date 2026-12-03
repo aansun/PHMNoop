@@ -77,9 +77,13 @@ extension WidgetSnapshot {
         // Keep the widget aligned with Today: the same resolver, so the higher of the strap's and Apple Health's count shows on both.
         let steps = Repository.daySteps(strap: todayRow?.steps, phone: appleRows.last(where: { $0.day == Repository.localDayKey(now) })?.steps)
             ?? day?.steps
-        let caloriesKcal = appleRows.last(where: { $0.day == Repository.localDayKey(now) })?.activeKcal.map { Int($0.rounded()) }
-            ?? todayRow?.activeKcalEst.map { Int($0.rounded()) }
-            ?? day?.activeKcalEst.map { Int($0.rounded()) }
+        // The same resolver and order as Today's Calories card, so the two cannot disagree: the stored series, then Apple Health, then the estimate.
+        let storedKcal = (await model.repo.exploreSeries(key: "energy_kcal", source: "my-whoop", days: 30)).last(where: { $0.day == todayKey && $0.value > 0 })?.value
+        let caloriesKcal = Repository.dayCalories(
+            stored: storedKcal,
+            apple: appleRows.last(where: { $0.day == Repository.localDayKey(now) })?.activeKcal,
+            estimate: todayRow?.activeKcalEst
+        ).map { Int($0.rounded()) }
         var restScore: Double?
         let restSeries = await model.repo.exploreSeries(key: "sleep_performance", source: "my-whoop")
         let restByDay = Dictionary(restSeries.map { ($0.day, $0.value) }, uniquingKeysWith: { _, last in last })

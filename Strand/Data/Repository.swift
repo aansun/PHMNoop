@@ -605,6 +605,12 @@ final class Repository: ObservableObject {
         [strap, phone].compactMap { $0 }.max()
     }
 
+    /// The day's calories: the stored `energy_kcal` figure first, then Apple Health's active energy, then the on-device estimate. The ONE
+    /// resolver for Home and the widgets, and the day's own figure only: a day with none says so instead of showing an earlier day's.
+    nonisolated static func dayCalories(stored: Double?, apple: Double?, estimate: Double?) -> Double? {
+        stored ?? apple ?? estimate
+    }
+
     /// Pure resolver behind `today` (extracted so the #304 boundary is testable without a live clock):
     /// prefer the LOCAL-calendar-day row when it differs from the logical day AND has a banked night
     /// (`totalSleepMin != nil`); otherwise the logical-day row (preserving the #144 anti-blank guard).
