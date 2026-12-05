@@ -20,6 +20,15 @@
       "screenshotURLs": [],
       "versions": [
         {
+          "version": "3.2.3",
+          "buildVersion": "485",
+          "date": "2026-12-05",
+          "localizedDescription": "A walk keeps its route when iOS closes the app, and the workout screen no longer draws while the app is in the background.",
+          "downloadURL": "https://github.com/aansun/PHMNoop/releases/download/v3.2.3/PHMN-v3.2.3-ios-unsigned.ipa",
+          "size": 85852780,
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "3.2.2",
           "buildVersion": "483",
           "date": "2026-12-03",
@@ -60,12 +69,12 @@
           "NSSpeechRecognitionUsageDescription": "PHMN transcribes your question on-device so you can ask the coach out loud instead of typing. Audio never leaves your iPhone."
         }
       },
-      "version": "3.2.2",
-      "buildVersion": "483",
-      "versionDate": "2026-12-03",
-      "versionDescription": "Recovery and Stress each explain themselves, Anya's Strain aim reads right, and Home and the widgets agree on steps and calories.",
-      "downloadURL": "https://github.com/aansun/PHMNoop/releases/download/v3.2.2/PHMN-v3.2.2-ios-unsigned.ipa",
-      "size": 85845905,
+      "version": "3.2.3",
+      "buildVersion": "485",
+      "versionDate": "2026-12-05",
+      "versionDescription": "A walk keeps its route when iOS closes the app, and the workout screen no longer draws while the app is in the background.",
+      "downloadURL": "https://github.com/aansun/PHMNoop/releases/download/v3.2.3/PHMN-v3.2.3-ios-unsigned.ipa",
+      "size": 85852780,
       "minOSVersion": "17.0"
     }
   ],
