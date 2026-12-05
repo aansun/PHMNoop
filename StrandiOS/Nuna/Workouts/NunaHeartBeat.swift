@@ -49,6 +49,9 @@ struct NunaHeartBeat: View {
     /// How far up the five zones the heart rate sits, 0 to 1, for the tempo. Without it the middle of the zone is used.
     var level: Double?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// The animation is drawn only while the app is the one in front: a phone call or another app over it leaves the app running (the workout keeps
+    /// recording) but nothing is seen, and drawing the blur and shadows 60 times a second there used a whole core until iOS ended the app.
+    @Environment(\.scenePhase) private var scenePhase
     @StateObject private var clock = NunaPulseClock()
 
     /// The beat is slow on purpose and follows the zone, not the heart: about 26 beats a minute in the lowest zone, rising to about 66 in the highest,
@@ -63,7 +66,7 @@ struct NunaHeartBeat: View {
     private var rings: Int { bpm == nil ? 0 : max(0, min(zone, 5) - 1) }
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 60, paused: reduceMotion)) { timeline in
+        TimelineView(.animation(minimumInterval: 1.0 / 30, paused: reduceMotion || scenePhase != .active)) { timeline in
             let _ = clock.advance(to: timeline.date, target: tempo)
             let calm = zone <= 1
             let swell = NunaBeat.swell(clock.phase) * (0.7 + 0.3 * clock.presence)

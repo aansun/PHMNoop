@@ -19,6 +19,9 @@ struct NunaZoneRing: View {
     var targetZone: Int?
     let size: CGFloat
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// The animation is drawn only while the app is the one in front: a phone call or another app over it leaves the app running (the workout keeps
+    /// recording) but nothing is seen, and drawing the blur and shadows 60 times a second there used a whole core until iOS ended the app.
+    @Environment(\.scenePhase) private var scenePhase
     @StateObject private var clock = NunaPulseClock()
 
     private let gapDegrees = 8.0
@@ -53,7 +56,7 @@ struct NunaZoneRing: View {
         let ringInset = markWidth + lineWidth * 0.9
         let ringRadius = size / 2 - ringInset - lineWidth / 2
         let disc = size * 0.88
-        TimelineView(.animation(minimumInterval: 1.0 / 60, paused: reduceMotion)) { timeline in
+        TimelineView(.animation(minimumInterval: 1.0 / 30, paused: reduceMotion || scenePhase != .active)) { timeline in
             let _ = clock.advance(to: timeline.date, target: tempo)
             let swell = NunaBeat.swell(clock.phase) * (0.7 + 0.3 * clock.presence)
             ZStack {
