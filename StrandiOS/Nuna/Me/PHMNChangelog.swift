@@ -23,6 +23,16 @@ enum PHMNChangelog {
 
     static let releases: [Release] = [
         Release(
+            version: "3.2.3",
+            title: "A walk keeps its route when iOS closes the app, and the workout screen no longer draws while the app is in the background.",
+            date: "December 2026",
+            items: [],
+            fixes: [
+                "**Routes survive an app kill.** A distance session restored after iOS closed the app (a phone call over a backgrounded workout is enough) counted from zero. It now keeps its GPS route and climb, saved as fixes arrive, and the first fix after the gap joins the last saved point, so that stretch counts as a straight line.",
+                "**Heart disc and zone ring.** They keep drawing only while the app is in front, and at 30 frames a second. A call over a backgrounded workout used to keep the screen drawing at full load until iOS ended the app.",
+            ]
+        ),
+        Release(
             version: "3.2.2",
             title: "Recovery and Stress each explain themselves, Anya's Strain aim reads right, and Home and the widgets agree on steps and calories.",
             date: "December 2026",
