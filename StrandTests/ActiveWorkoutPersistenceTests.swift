@@ -35,6 +35,30 @@ final class ActiveWorkoutPersistenceTests: XCTestCase {
 
     // MARK: - pure codec round-trip
 
+    func testTheGpsRouteSurvivesTheRoundTrip() {
+        var original = snapshot(sport: "Walking")
+        original.routePolyline = RouteMath.encode([RouteMath.LatLng(51.5000, -0.1000), RouteMath.LatLng(51.5010, -0.1000)])
+        original.routeElevationGainM = 4.5
+        XCTAssertEqual(ActiveWorkoutPersistence.decode(ActiveWorkoutPersistence.encode(original)), original)
+    }
+
+    func testASnapshotFromBeforeTheRouteWasKeptStillDecodes() throws {
+        // The shape written before routePolyline existed: no such keys at all.
+        let old = #"{"startSec":1700000000,"sport":"Walking","samples":[],"avgHr":0,"peakHr":0,"liveStrain":0}"#
+        let decoded = try XCTUnwrap(ActiveWorkoutPersistence.decode(Data(old.utf8)))
+        XCTAssertNil(decoded.routePolyline)
+        XCTAssertNil(decoded.routeElevationGainM)
+    }
+
+    func testAnEmptyRouteOrAnImplausibleClimbIsDropped() throws {
+        var s = snapshot(sport: "Walking")
+        s.routePolyline = ""
+        s.routeElevationGainM = -3
+        let decoded = try XCTUnwrap(ActiveWorkoutPersistence.decode(ActiveWorkoutPersistence.encode(s)))
+        XCTAssertNil(decoded.routePolyline)
+        XCTAssertNil(decoded.routeElevationGainM)
+    }
+
     func testEncodeDecodeRoundTripsEveryField() {
         let original = snapshot(pausedAtSec: 1_700_000_120, pausedDurationSec: 45)
         let decoded = ActiveWorkoutPersistence.decode(ActiveWorkoutPersistence.encode(original))

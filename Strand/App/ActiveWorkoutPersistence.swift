@@ -33,6 +33,11 @@ enum ActiveWorkoutPersistence {
         var targetSeconds: Int? = nil
         var targetMeters: Double? = nil
         var targetZone: Int? = nil
+        /// The GPS route captured so far (Google precision-5 polyline) and its climb, so a distance session restored after the app was killed
+        /// (a phone call over a backgrounded workout is enough) keeps the distance it had instead of counting from zero. nil on a session
+        /// without GPS, before the first fix, and on snapshots written before these fields.
+        var routePolyline: String? = nil
+        var routeElevationGainM: Double? = nil
     }
 
     /// The single `UserDefaults` key (JSON-encoded `Snapshot`). Namespaced like `moments`/`sleepMarks`.
@@ -65,7 +70,9 @@ enum ActiveWorkoutPersistence {
             pausedDurationSec: raw.pausedDurationSec.map { max(0, $0) },
             targetSeconds: raw.targetSeconds.flatMap { $0 > 0 ? $0 : nil },
             targetMeters: raw.targetMeters.flatMap { $0.isFinite && $0 > 0 ? $0 : nil },
-            targetZone: raw.targetZone.flatMap { (1...5).contains($0) ? $0 : nil }
+            targetZone: raw.targetZone.flatMap { (1...5).contains($0) ? $0 : nil },
+            routePolyline: raw.routePolyline.flatMap { $0.isEmpty ? nil : $0 },
+            routeElevationGainM: raw.routeElevationGainM.flatMap { $0.isFinite && $0 > 0 ? $0 : nil }
         )
     }
 

@@ -1,5 +1,6 @@
 import XCTest
 import Foundation
+import CoreLocation
 @testable import Strand
 
 /// Pins the Apple GPS workout recorder's pure pieces (#524): distance accumulation, the precision-5
@@ -317,3 +318,54 @@ final class GpsRouteMathTests: XCTestCase {
         XCTAssertNil(RouteStore.load(startTs: 1_700_000_000, sport: "Strength Training", from: defaults))
     }
 }
+
+
+/// A distance session restored after the app was killed keeps the route it had: a walk interrupted by a phone call must not count from zero.
+@MainActor
+final class GpsRecorderRestoreTests: XCTestCase {
+    private let points = [RouteMath.LatLng(51.5000, -0.1000), RouteMath.LatLng(51.5010, -0.1000), RouteMath.LatLng(51.5020, -0.1000)]
+
+    func testRestoreBringsBackTheDistanceAndThePoints() {
+        let saved = WorkoutRoute(polyline: RouteMath.encode(points), distanceM: 0, elevationGainM: 6)
+        let rec = GpsWorkoutRecorder()
+        rec.restore(startMs: Int64(Date().timeIntervalSince1970 * 1000) - 600_000, pausedAtMs: nil, pausedDurationMs: 0, route: saved)
+        XCTAssertEqual(rec.pointCount, 3)
+        XCTAssertEqual(rec.distanceM, RouteMath.totalMeters(points), accuracy: 1)
+        XCTAssertGreaterThan(rec.distanceM, 200)
+        XCTAssertEqual(rec.elevationGainM, 6, accuracy: 0.001)
+        XCTAssertNotNil(rec.paceSecPerKm)
+        rec.stop()
+    }
+
+    func testRestoreWithoutARouteStartsEmpty() {
+        let rec = GpsWorkoutRecorder()
+        rec.restore(startMs: Int64(Date().timeIntervalSince1970 * 1000), pausedAtMs: nil, pausedDurationMs: 0)
+        XCTAssertEqual(rec.pointCount, 0)
+        XCTAssertEqual(rec.distanceM, 0)
+        rec.stop()
+    }
+
+    func testTheSnapshotCarriesTheRouteAndFollowsItsGrowth() {
+        let rec = GpsWorkoutRecorder()
+        rec.restore(startMs: Int64(Date().timeIntervalSince1970 * 1000), pausedAtMs: nil, pausedDurationMs: 0,
+                    route: WorkoutRoute(polyline: RouteMath.encode(points), distanceM: 0))
+        let first = rec.routeSnapshot()
+        XCTAssertEqual(RouteMath.decode(first?.polyline ?? "").count, 3)
+        // A fix after the gap is joined to the last restored point and counted.
+        let before = rec.distanceM
+        let fix = CLLocation(coordinate: CLLocationCoordinate2D(latitude: 51.5030, longitude: -0.1000), altitude: 0,
+                             horizontalAccuracy: 5, verticalAccuracy: -1, timestamp: Date())
+        rec.locationManager(CLLocationManager(), didUpdateLocations: [fix])
+        XCTAssertGreaterThan(rec.distanceM, before + 100)
+        XCTAssertEqual(RouteMath.decode(rec.routeSnapshot()?.polyline ?? "").count, 4)
+        rec.stop()
+    }
+
+    func testAnUnrecordedSessionHasNoSnapshot() {
+        let rec = GpsWorkoutRecorder()
+        rec.start(startMs: Int64(Date().timeIntervalSince1970 * 1000))
+        XCTAssertNil(rec.routeSnapshot())
+        rec.stop()
+    }
+}
+

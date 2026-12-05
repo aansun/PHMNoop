@@ -113,6 +113,8 @@ final class AppModel: ObservableObject {
     /// sport: it only arms for a `WorkoutCatalog.Sport.isDistanceSport`, and only actually captures once
     /// the user grants When-In-Use location.
     let gpsRecorder = GpsWorkoutRecorder()
+    /// When the session was last saved because the route grew (see `persistRouteThrottled`).
+    private var lastRoutePersist = Date.distantPast
     /// True while the active workout is a GPS-type session (drives the End-time route persist). Mirrors
     /// Android's `ActiveWorkout.gpsEnabled`.
     private var activeWorkoutIsGps = false
@@ -250,6 +252,7 @@ final class AppModel: ObservableObject {
         // inert (one UserDefaults bool read) when the mode is off. `live` is captured strongly, as above.
         self.repo.workoutsLog = { [live] line in live.append(log: line, domain: .workouts) }
         self.gpsRecorder.workoutsLog = { [live] line in live.append(log: line, domain: .workouts) }
+        self.gpsRecorder.onRouteChanged = { [weak self] in self?.persistRouteThrottled() }
         // #961: give the read model the user's HRmax + sex so it can backfill a strap-native workout's
         // Effort on display when the stored value is nil (a live/manual session that ended with sparse HR).
         // Seed it now and keep it in step with any profile edit (objectWillChange fires just before a
@@ -925,7 +928,19 @@ final class AppModel: ObservableObject {
                 pausedDurationSec: Int(w.pausedDuration),
                 targetSeconds: workoutTarget?.seconds,
                 targetMeters: workoutTarget?.meters,
-                targetZone: workoutTarget?.zone))
+                targetZone: workoutTarget?.zone,
+                // A distance session keeps its route with the rest, so an OS kill does not take the distance with it.
+                routePolyline: activeWorkoutIsGps ? gpsRecorder.routeSnapshot()?.polyline : nil,
+                routeElevationGainM: activeWorkoutIsGps ? gpsRecorder.routeSnapshot()?.elevationGainM : nil))
+    }
+
+    /// Saves the session again after the GPS route grew, at most every ten seconds: heart-rate samples save it too, but a strap that is not
+    /// streaming (or a walk with none) would otherwise leave the route as it was at the last save.
+    private func persistRouteThrottled() {
+        let now = Date()
+        guard activeWorkout != nil, now.timeIntervalSince(lastRoutePersist) >= 10 else { return }
+        lastRoutePersist = now
+        persistActiveWorkout()
     }
 
     /// If a manual workout was in flight when iOS killed the app, rebuild `activeWorkout` from the durable
@@ -959,7 +974,8 @@ final class AppModel: ObservableObject {
             gpsRecorder.restore(
                 startMs: Int64(snap.startSec) * 1000,
                 pausedAtMs: snap.pausedAtSec.map { Int64($0) * 1000 },
-                pausedDurationMs: Int64(snap.pausedDurationSec ?? 0) * 1000
+                pausedDurationMs: Int64(snap.pausedDurationSec ?? 0) * 1000,
+                route: snap.routePolyline.map { WorkoutRoute(polyline: $0, distanceM: 0, elevationGainM: snap.routeElevationGainM) }
             )
         }
     }

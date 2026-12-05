@@ -376,6 +376,10 @@ final class GpsWorkoutRecorder: NSObject, ObservableObject {
     private var pausedAtMs: Int64?
     private var pausedDurationMs: Int64 = 0
     private var lastAcceptedAltitudeM: Double?
+    private var cachedRoute: WorkoutRoute?
+    private var cachedRoutePoints = 0
+    /// Called after fixes were added to the route, so the owner can save it with the session.
+    var onRouteChanged: (() -> Void)?
 
     /// Workouts & GPS test mode (Test Centre): the tagged sink for the `.workouts` GPS-fix lines, wired by
     /// AppModel to `live.append(log:domain:)`. Default nil (inert). We ALWAYS check `TestCentre.active(.workouts)`
@@ -417,6 +421,8 @@ final class GpsWorkoutRecorder: NSObject, ObservableObject {
         elevationGainM = 0
         lastAcceptedAltitudeM = nil
         rawFixCount = 0
+        cachedRoute = nil
+        cachedRoutePoints = 0
         isRecording = true
 
         switch manager.authorizationStatus {
@@ -433,17 +439,41 @@ final class GpsWorkoutRecorder: NSObject, ObservableObject {
         }
     }
 
-    /// Re-arm a route after restoring an in-flight workout from disk. Route points themselves are not
-    /// persisted mid-session, but the original clock and pause accounting must survive so subsequent
-    /// live pace excludes all time the workout spent paused before and across the relaunch.
-    func restore(startMs: Int64, pausedAtMs: Int64?, pausedDurationMs: Int64) {
+    /// Re-arm a route after restoring an in-flight workout from disk. The original clock and pause accounting survive so subsequent live pace
+    /// excludes all time the workout spent paused before and across the relaunch, and the route captured before the app was killed comes back
+    /// with its distance and climb (`route`, as saved by `routeSnapshot()`): without it a walk interrupted by a phone call restarted at zero.
+    /// The first fix after the gap joins the last restored point, so the stretch covered while the app was shut counts as a straight line.
+    func restore(startMs: Int64, pausedAtMs: Int64?, pausedDurationMs: Int64, route: WorkoutRoute? = nil) {
         start(startMs: startMs)
         self.pausedDurationMs = max(0, pausedDurationMs)
+        if let route {
+            let points = RouteMath.decode(route.polyline)
+            if points.count >= 2 {
+                track = points
+                pointCount = points.count
+                distanceM = RouteMath.totalMeters(points)
+                elevationGainM = max(0, route.elevationGainM ?? 0)
+                let elapsed = RouteMath.activeElapsedSeconds(
+                    startMs: startMs, nowMs: Int64(Date().timeIntervalSince1970 * 1000), pausedDurationMs: self.pausedDurationMs)
+                paceSecPerKm = RouteMath.paceSecPerKm(meters: distanceM, seconds: elapsed)
+            }
+        }
         if let pausedAtMs {
             self.pausedAtMs = pausedAtMs
             manager.stopUpdatingLocation()
             isRecording = false
         }
+    }
+
+    /// The route captured so far, encoded for the saved session; nil before two points. Cached by point count, because it is asked for with
+    /// every saved heart-rate sample and a long walk's polyline is thousands of points.
+    func routeSnapshot() -> WorkoutRoute? {
+        guard track.count >= 2 else { return nil }
+        if cachedRoutePoints != track.count || cachedRoute == nil {
+            cachedRoute = WorkoutRoute(polyline: RouteMath.encode(track), distanceM: distanceM, elevationGainM: elevationGainM > 0 ? elevationGainM : nil)
+            cachedRoutePoints = track.count
+        }
+        return cachedRoute
     }
 
     /// Stop recording and return the final accumulated route. Safe to call when not recording (returns
@@ -528,6 +558,7 @@ final class GpsWorkoutRecorder: NSObject, ObservableObject {
             pausedDurationMs: pausedDurationMs
         )
         paceSecPerKm = RouteMath.paceSecPerKm(meters: distanceM, seconds: elapsed)
+        onRouteChanged?()
         // Workouts & GPS test mode: one GPS-fix-progress line tagged `.workouts` per batch that added a point,
         // showing raw fixes seen, how many the accuracy/speed filter accepted, and the running distance, so a
         // route that under-records (weak signal / denied permission) is visible. Zero-cost when off (the gate
